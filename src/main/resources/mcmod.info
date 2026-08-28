@@ -1,0 +1,16 @@
+[
+{
+  "modid": "favorittab",
+  "name": "Favorit Tab",
+  "description": "The client mod. Adds a favorite creative tab",
+  "version": "${version}",
+  "mcversion": "${mcversion}",
+  "url": "",
+  "updateUrl": "",
+  "authorList": ["Givler"],
+  "credits": "",
+  "logoFile": "",
+  "screenshots": [],
+  "dependencies": []
+}
+]
