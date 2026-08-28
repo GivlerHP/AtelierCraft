@@ -11,11 +11,9 @@ thumbs.db
 .mtj.tmp/
 
 # Package Files #
-*.jar
 *.war
 *.ear
 *.txt
-.travis.burger.yml
 
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
@@ -36,6 +34,7 @@ local.properties
 .loadpath
 /eclipse
 /run
+
 
 # Eclipse Core
 .project
@@ -65,7 +64,7 @@ local.properties
 .texlipse
 
 ### Intellij IDEA ###
-
+*.yml
 *.iml
 *.ipr
 *.iws
@@ -75,9 +74,7 @@ local.properties
 classes/
 
 /out/
-gradle/wrapper/gradle-wrapper.properties
-gradlew
-gradlew.bat
+/logs/
 
 # Linux
 *~
