@@ -19,12 +19,25 @@ public class ClientEventHandler {
 
     private boolean keyWasDown = false;
     private boolean removeKeyWasDown = false;
+    private boolean grayscaleKeyWasDown = false;
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
 
         Minecraft mc = Minecraft.getMinecraft();
+
+        boolean altDown = Keyboard.isKeyDown(Keyboard.KEY_LMENU)
+                || Keyboard.isKeyDown(Keyboard.KEY_RMENU);
+        boolean grayscaleKeyDown = altDown
+                && Keyboard.isKeyDown(KeyBindings.toggleGrayscale.getKeyCode());
+
+        if (grayscaleKeyDown && !grayscaleKeyWasDown) {
+            GrayscaleShaderController.toggle(mc);
+        }
+        grayscaleKeyWasDown = grayscaleKeyDown;
+
+        GrayscaleShaderController.ensureEnabled(mc);
 
         if (!(mc.currentScreen instanceof GuiContainerCreative)) {
             keyWasDown = false;
@@ -47,7 +60,8 @@ public class ClientEventHandler {
         }
 
         boolean keyDown = Keyboard.isKeyDown(KeyBindings.addToFavorites.getKeyCode());
-        boolean removeKeyDown = Keyboard.isKeyDown(KeyBindings.removeFromFavorites.getKeyCode());
+        boolean removeKeyDown = !altDown
+                && Keyboard.isKeyDown(KeyBindings.removeFromFavorites.getKeyCode());
 
         if (keyDown && !keyWasDown) {
             if (slot != null && slot.getHasStack()) {
@@ -63,5 +77,13 @@ public class ClientEventHandler {
 
         keyWasDown = keyDown;
         removeKeyWasDown = removeKeyDown;
+    }
+
+    @SubscribeEvent
+    public void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            GrayscaleShaderController.renderFinalFrame(
+                    Minecraft.getMinecraft(), event.renderTickTime);
+        }
     }
 }

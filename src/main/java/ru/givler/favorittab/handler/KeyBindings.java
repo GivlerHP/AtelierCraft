@@ -8,6 +8,7 @@ public class KeyBindings {
 
     public static KeyBinding addToFavorites;
     public static KeyBinding removeFromFavorites;
+    public static KeyBinding toggleGrayscale;
 
     public static void init() {
         addToFavorites = new KeyBinding(
@@ -20,7 +21,13 @@ public class KeyBindings {
                 Keyboard.KEY_G,
                 "key.categories.favorittab"
         );
+        toggleGrayscale = new KeyBinding(
+                "key.favorittab.grayscale",
+                Keyboard.KEY_G,
+                "key.categories.favorittab"
+        );
         ClientRegistry.registerKeyBinding(addToFavorites);
         ClientRegistry.registerKeyBinding(removeFromFavorites);
+        ClientRegistry.registerKeyBinding(toggleGrayscale);
     }
 }
