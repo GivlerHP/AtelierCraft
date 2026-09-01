@@ -1,7 +1,0 @@
-key.categories.favorittab=FavoritTab
-key.favorittab.add=Добавить в избранную вкладку
-key.favorittab.remove=Убрать из избранной вкладки
-itemGroup.favoriteItems=Избранная вкладка
-key.favorittab.grayscale=Переключить оттенки серого (Alt + клавиша)
-message.favorittab.grayscale.on=Фильтр оттенков серого включён
-message.favorittab.grayscale.off=Фильтр оттенков серого выключен

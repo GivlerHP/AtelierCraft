@@ -14,7 +14,7 @@ thumbs.db
 *.war
 *.ear
 *.txt
-
+/libs
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 
@@ -75,6 +75,8 @@ classes/
 
 /out/
 /logs/
+/build/
+/.ref/
 
 # Linux
 *~
