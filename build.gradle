@@ -15,7 +15,7 @@ apply plugin: 'idea'
 project.sourceCompatibility = '1.8'
 project.targetCompatibility = '1.8'
 
-version = "2.1.0"
+version = "2.2.0"
 group = "ru.givler.ateliercraft"
 archivesBaseName = "AtelierCraft-1.7.10"
 

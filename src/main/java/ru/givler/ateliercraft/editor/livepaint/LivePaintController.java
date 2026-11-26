@@ -39,6 +39,7 @@ public final class LivePaintController {
     private TextureAtlasSprite sprite;
     private int atlasId;
     private BufferedImage original;
+    private ResourceLocation textureLocation;
     private String session;
     private long revision;
     private long nextPoll, lastError;
@@ -73,17 +74,20 @@ public final class LivePaintController {
             JsonObject pick = new JsonObject();
             pick.addProperty("session", id);
             pick.addProperty("name", target.getIconName());
+            pick.addProperty("texturePath", "assets/" + location.getResourceDomain() + "/" + location.getResourcePath());
+            pick.addProperty("resourcePacks", mc.mcDataDir.toPath().resolve("resourcepacks").toAbsolutePath().normalize().toString());
             pick.addProperty("width", size);
             pick.addProperty("height", size);
             pick.addProperty("png", Base64.getEncoder().encodeToString(png.toByteArray()));
 
-            if (valid()) upload(original);
+            if (valid()) uploadRestoreImage();
             clear();
             writePick(pick);
             atlas = targetAtlas;
             atlasId = atlas.getGlTextureId();
             sprite = target;
             original = image;
+            textureLocation = location;
             session = id;
             RipFeedback.show(I18n.format("ateliercraft.livepaint.selected", target.getIconName()));
         } catch (Exception error) {
@@ -97,7 +101,7 @@ public final class LivePaintController {
                 clear();
                 return;
             }
-            upload(original);
+            uploadRestoreImage();
             clear();
             feedback("ateliercraft.livepaint.restored");
         } catch (Exception error) {
@@ -160,6 +164,7 @@ public final class LivePaintController {
         sprite = null;
         atlas = null;
         original = null;
+        textureLocation = null;
         revision = 0;
         nextPoll = 0;
         lastPacket = null;
@@ -178,6 +183,19 @@ public final class LivePaintController {
     private boolean valid() {
         return sprite != null && atlas.getGlTextureId() == atlasId
                 && atlas.getAtlasSprite(sprite.getIconName()) == sprite;
+    }
+
+    private void uploadRestoreImage() {
+        BufferedImage image = original;
+        try {
+            BufferedImage current = TextureClipboard.readTexture(textureLocation).image;
+            if (current.getWidth() == original.getWidth() && current.getHeight() == original.getHeight()) {
+                image = current;
+            }
+        } catch (IOException error) {
+            cpw.mods.fml.common.FMLLog.warning("AtelierCraft LivePaint restore: %s", error.toString());
+        }
+        upload(image);
     }
 
     private void writePick(JsonObject pick) throws IOException {

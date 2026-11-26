@@ -41,7 +41,11 @@ All bindings are in Minecraft's Controls → AtelierCraft, including the shared 
 
 In Blockbench Desktop 5.x, open File → Plugins → Load Plugin from File and select [ateliercraft_livepaint.js](blockbench_plugin/ateliercraft_livepaint.js). Run Blockbench and Minecraft under the same OS account. Look at a block face in-game and press `P`, then paint in the project that opens in Blockbench. Edits appear in-game as you paint. Tools → LivePaint also provides manual sending, PNG export, restore, connection controls, and diagnostics.
 
-LivePaint previews one static square block-atlas texture at a time, up to 512×512 at its original resolution. Changes affect every use of the same sprite on the client and are temporary. To keep an edit, save the PNG and put it at the appropriate path in a resource pack. Reloading resources ends the session. The bridge uses local files in `~/.minecraft-livepaint`.
+LivePaint previews one static square block-atlas texture at a time, up to 512×512 at its original resolution. The preview affects every use of the same sprite on the client. Reloading resources ends the session. The bridge uses local files in `~/.minecraft-livepaint`.
+
+To save directly from Blockbench, use **LivePaint: Choose Resource Pack** in Tools and select a folder pack in the current Minecraft instance. **Save to Resource Pack** writes the current PNG. **Toggle Auto-Save to Resource Pack** writes subsequent edits after a 500 ms pause in painting and resets when picking another texture or changing the target. Save manually before ending the session if an edit is still pending. LivePaint pauses auto-save if the target changes on disk.
+
+The atlas preview updates independently of disk writes. After ending the preview or reloading resources, Minecraft uses its active pack order. Enable the destination pack and give it priority over any other pack that supplies the same PNG if you want the saved version to appear in-game.
 
 ## RIP output
 
