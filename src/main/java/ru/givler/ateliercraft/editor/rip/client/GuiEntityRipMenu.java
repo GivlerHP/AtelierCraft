@@ -9,6 +9,8 @@ import net.minecraft.item.ItemStack;
 import ru.givler.ateliercraft.editor.rip.RipEngine;
 import ru.givler.ateliercraft.editor.rip.RipResult;
 import ru.givler.ateliercraft.editor.rip.export.RipArchive;
+import ru.givler.ateliercraft.editor.util.TextureClipboard;
+import ru.givler.ateliercraft.editor.util.TextureSource;
 
 import java.io.File;
 
@@ -19,11 +21,12 @@ public final class GuiEntityRipMenu extends GuiScreen {
 
     @Override
     public void initGui() {
-        int x = width / 2 - 100, y = height / 2 - 50;
+        int x = width / 2 - 100, y = height / 2 - 62;
         buttonList.add(new GuiButton(1, x, y, 200, 20, I18n.format("ateliercraft.context.copy_texture")));
-        buttonList.add(new GuiButton(2, x, y + 24, 200, 20, I18n.format("ateliercraft.context.rip")));
-        buttonList.add(new GuiButton(3, x, y + 48, 200, 20, I18n.format("ateliercraft.context.open_rips")));
-        buttonList.add(new GuiButton(0, x, y + 78, 200, 20, I18n.format("gui.cancel")));
+        buttonList.add(new GuiButton(4, x, y + 24, 200, 20, I18n.format("ateliercraft.context.find_texture")));
+        buttonList.add(new GuiButton(2, x, y + 48, 200, 20, I18n.format("ateliercraft.context.rip")));
+        buttonList.add(new GuiButton(3, x, y + 72, 200, 20, I18n.format("ateliercraft.context.open_rips")));
+        buttonList.add(new GuiButton(0, x, y + 102, 200, 20, I18n.format("gui.cancel")));
     }
 
     @Override
@@ -35,6 +38,12 @@ public final class GuiEntityRipMenu extends GuiScreen {
                         ? RipEngine.copyItemTexture(droppedStack())
                         : RipEngine.copyEntityTexture(entity);
                 RipFeedback.show(I18n.format("ateliercraft.status.texture_copied", texture));
+            } else if (button.id == 4) {
+                TextureSource source = TextureSource.find(isDroppedItem()
+                        ? TextureClipboard.readTexture(droppedStack()).location
+                        : RipEngine.entityTexture(entity));
+                mc.displayGuiScreen(new GuiTextureSource(this, source));
+                return;
             } else if (button.id == 2) {
                 RipResult result = isDroppedItem()
                         ? RipEngine.ripItem(droppedStack(), "dropped_item")
@@ -46,7 +55,7 @@ public final class GuiEntityRipMenu extends GuiScreen {
                 RipFeedback.show(I18n.format("ateliercraft.rip.status.folder_opened"));
             }
         } catch (Throwable error) {
-            RipFeedback.show(I18n.format(button.id == 1
+            RipFeedback.show(I18n.format(button.id == 1 || button.id == 4
                     ? "ateliercraft.status.texture_failed" : "ateliercraft.rip.status.failed"));
             error.printStackTrace();
         }

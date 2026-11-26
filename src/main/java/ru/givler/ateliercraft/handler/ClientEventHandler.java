@@ -5,7 +5,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.inventory.GuiContainerCreative;
 import net.minecraft.item.ItemStack;
 
-import org.lwjgl.input.Keyboard;
+import net.minecraft.client.gui.GuiControls;
+import net.minecraft.client.resources.IReloadableResourceManager;
+import ru.givler.ateliercraft.editor.rip.client.EntityRipController;
+import ru.givler.ateliercraft.editor.rip.client.WorldRipController;
+import ru.givler.ateliercraft.editor.livepaint.LivePaintController;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -20,30 +24,68 @@ public class ClientEventHandler {
     private boolean keyWasDown = false;
     private boolean removeKeyWasDown = false;
     private boolean grayscaleKeyWasDown = false;
+    private boolean ripMenuWasDown, blockChordWasDown, ripWandWasDown, paintPickWasDown, paintRestoreWasDown;
+    private final WorldRipController worldRip;
+    private final LivePaintController livePaint = new LivePaintController();
+
+    public ClientEventHandler(WorldRipController worldRip) {
+        this.worldRip = worldRip;
+        ((IReloadableResourceManager) Minecraft.getMinecraft().getResourceManager())
+                .registerReloadListener(manager -> livePaint.clear());
+    }
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) return;
+        if (event.phase != TickEvent.Phase.END) return;
 
         Minecraft mc = Minecraft.getMinecraft();
 
-        boolean altDown = Keyboard.isKeyDown(Keyboard.KEY_LMENU)
-                || Keyboard.isKeyDown(Keyboard.KEY_RMENU);
-        boolean grayscaleKeyDown = altDown
-                && Keyboard.isKeyDown(KeyBindings.toggleGrayscale.getKeyCode());
+        boolean altDown = KeyBindings.modifierDown();
+        boolean grayscaleKeyDown = altDown && KeyBindings.down(KeyBindings.toggleGrayscale);
 
-        if (grayscaleKeyDown && !grayscaleKeyWasDown) {
+        if (grayscaleKeyDown && !grayscaleKeyWasDown && !(mc.currentScreen instanceof GuiControls)) {
             GrayscaleShaderController.toggle(mc);
         }
         grayscaleKeyWasDown = grayscaleKeyDown;
 
         GrayscaleShaderController.ensureEnabled(mc);
 
+        livePaint.tick(mc);
+        boolean ripMenuDown = KeyBindings.down(KeyBindings.ripMenu);
+        boolean blockChordDown = altDown && ripMenuDown;
+        boolean ripWandDown = KeyBindings.down(KeyBindings.ripWand);
+        boolean paintPickDown = KeyBindings.down(KeyBindings.livePaintPick);
+        boolean paintRestoreDown = KeyBindings.down(KeyBindings.livePaintRestore);
+        boolean addDown = KeyBindings.down(KeyBindings.addToFavorites);
+        boolean removeDown = KeyBindings.down(KeyBindings.removeFromFavorites);
+        boolean addPressed = addDown && !keyWasDown;
+        boolean removePressed = removeDown && !removeKeyWasDown;
+        keyWasDown = addDown;
+        removeKeyWasDown = removeDown;
+
+        if (mc.currentScreen == null && mc.theWorld != null && mc.thePlayer != null) {
+            if (blockChordDown && !blockChordWasDown) {
+                EntityRipController.openMenu(mc, true);
+            } else if (!altDown) {
+                if (ripMenuDown && !ripMenuWasDown) {
+                    EntityRipController.openMenu(mc, false);
+                } else {
+                    if (ripWandDown && !ripWandWasDown) worldRip.toggle();
+                    if (paintRestoreDown && !paintRestoreWasDown) livePaint.restore();
+                    else if (paintPickDown && !paintPickWasDown) livePaint.pick(mc);
+                }
+            }
+        }
+        ripMenuWasDown = ripMenuDown;
+        blockChordWasDown = blockChordDown;
+        ripWandWasDown = ripWandDown;
+        paintPickWasDown = paintPickDown;
+        paintRestoreWasDown = paintRestoreDown;
+
         if (!(mc.currentScreen instanceof GuiContainerCreative)) {
-            keyWasDown = false;
-            removeKeyWasDown = false;
             return;
         }
+        if (altDown || (!addPressed && !removePressed)) return;
 
         GuiContainerCreative gui = (GuiContainerCreative) mc.currentScreen;
 
@@ -59,17 +101,13 @@ public class ClientEventHandler {
             e.printStackTrace();
         }
 
-        boolean keyDown = Keyboard.isKeyDown(KeyBindings.addToFavorites.getKeyCode());
-        boolean removeKeyDown = !altDown
-                && Keyboard.isKeyDown(KeyBindings.removeFromFavorites.getKeyCode());
-
-        if (keyDown && !keyWasDown) {
+        if (addPressed) {
             if (slot != null && slot.getHasStack()) {
                 FavoritesStorage.addItem(slot.getStack());
             }
         }
 
-        if (removeKeyDown && !removeKeyWasDown) {
+        if (removePressed) {
             if (slot != null && slot.getHasStack()) {
                 ItemStack stack = slot.getStack();
                 if (FavoritesStorage.contains(stack)) {
@@ -80,8 +118,6 @@ public class ClientEventHandler {
             }
         }
 
-        keyWasDown = keyDown;
-        removeKeyWasDown = removeKeyDown;
     }
 
     @SubscribeEvent

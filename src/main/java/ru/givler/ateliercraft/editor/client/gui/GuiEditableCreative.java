@@ -5,6 +5,8 @@ import ru.givler.ateliercraft.editor.client.HiddenCreativeTab;
 import ru.givler.ateliercraft.editor.config.CreativeItemState;
 import ru.givler.ateliercraft.editor.util.ItemKey;
 import ru.givler.ateliercraft.editor.util.TextureClipboard;
+import ru.givler.ateliercraft.editor.util.TextureSource;
+import ru.givler.ateliercraft.editor.rip.client.GuiTextureSource;
 import ru.givler.ateliercraft.editor.rip.RipEngine;
 import ru.givler.ateliercraft.editor.rip.RipResult;
 import ru.givler.ateliercraft.editor.rip.export.RipArchive;
@@ -228,6 +230,7 @@ public class GuiEditableCreative extends GuiContainerCreative {
                 if (action == 1) { copyContextTexture(); closeContextMenu(); return; }
                 if (action == 2) { ripContextStack(); closeContextMenu(); return; }
                 if (action == 3) { openRipFolder(); closeContextMenu(); return; }
+                if (action == 4) { showContextTextureSource(); closeContextMenu(); return; }
             }
             closeContextMenu();
         }
@@ -240,6 +243,10 @@ public class GuiEditableCreative extends GuiContainerCreative {
             openRipFolder();
             return;
         }
+        if (editMode && mouseButton == 0 && isRipPackButton(mouseX, mouseY)) {
+            showTextureSource(ripSelectedStack);
+            return;
+        }
 
         if (editMode) {
             Slot slot = getCreativeGridSlotAt(mouseX, mouseY);
@@ -247,7 +254,7 @@ public class GuiEditableCreative extends GuiContainerCreative {
             if (mouseButton == 1 && slot != null && slot.getHasStack()) {
                 contextStack = slot.getStack();
                 contextX = Math.max(4, Math.min(mouseX, this.width - 160));
-                contextY = Math.max(4, Math.min(mouseY, this.height - 64));
+                contextY = Math.max(4, Math.min(mouseY, this.height - 84));
                 clearPointerState();
                 return;
             }
@@ -393,7 +400,7 @@ public class GuiEditableCreative extends GuiContainerCreative {
 
     private void drawContextMenu(int mouseX, int mouseY) {
         if (contextStack == null) return;
-        int w = 156, row = 20, h = row * 3;
+        int w = 156, row = 20, h = row * 4;
 
         // GuiContainer item icons write to the depth buffer. Drawing later is not
         // enough by itself: on some 1.7.10/OptiFine paths a z=0 rectangle can still
@@ -412,6 +419,7 @@ public class GuiEditableCreative extends GuiContainerCreative {
             this.fontRendererObj.drawString(I18n.format("ateliercraft.context.copy_texture"), contextX + 6, contextY + 6, 0xFFFFFFFF);
             this.fontRendererObj.drawString(I18n.format("ateliercraft.context.rip"), contextX + 6, contextY + 26, 0xFFFFFFFF);
             this.fontRendererObj.drawString(I18n.format("ateliercraft.context.open_rips"), contextX + 6, contextY + 46, 0xFFFFFFFF);
+            this.fontRendererObj.drawString(I18n.format("ateliercraft.context.find_texture"), contextX + 6, contextY + 66, 0xFFFFFFFF);
         } finally {
             if (lighting) GL11.glEnable(0x0B50); else GL11.glDisable(0x0B50);
             if (depth) GL11.glEnable(0x0B71); else GL11.glDisable(0x0B71);
@@ -420,10 +428,26 @@ public class GuiEditableCreative extends GuiContainerCreative {
     }
 
     private int contextActionAt(int mouseX, int mouseY) {
-        if (contextStack == null || mouseX < contextX || mouseX >= contextX + 156 || mouseY < contextY || mouseY >= contextY + 60) return 0;
+        if (contextStack == null || mouseX < contextX || mouseX >= contextX + 156 || mouseY < contextY || mouseY >= contextY + 80) return 0;
         if (mouseY < contextY + 20) return 1;
         if (mouseY < contextY + 40) return 2;
-        return 3;
+        if (mouseY < contextY + 60) return 3;
+        return 4;
+    }
+
+    private void showContextTextureSource() {
+        showTextureSource(contextStack);
+    }
+
+    private void showTextureSource(ItemStack stack) {
+        if (stack == null) return;
+        try {
+            TextureSource source = TextureSource.find(TextureClipboard.readTexture(stack).location);
+            this.mc.displayGuiScreen(new GuiTextureSource(this, source));
+        } catch (Exception error) {
+            showStatus(I18n.format("ateliercraft.status.texture_failed"));
+            error.printStackTrace();
+        }
     }
 
     private void copyContextTexture() {
@@ -478,9 +502,15 @@ public class GuiEditableCreative extends GuiContainerCreative {
         return mx >= x + 4 && mx < x + 44 && my >= y + 58 && my < y + 74;
     }
 
+    private boolean isRipPackButton(int mx, int my) {
+        if (ripSelectedStack == null) return false;
+        int x = ripPanelX(), y = ripPanelY();
+        return mx >= x + 4 && mx < x + 44 && my >= y + 77 && my < y + 93;
+    }
+
     private void drawRipPanel(int mouseX, int mouseY) {
         int x = ripPanelX(), y = ripPanelY();
-        drawRect(x, y, x + 48, y + 77, 0xD0202020);
+        drawRect(x, y, x + 48, y + 96, 0xD0202020);
         drawRect(x, y, x + 48, y + 1, 0xFF777777);
         String title = "RIP";
         this.fontRendererObj.drawString(title, x + (48 - this.fontRendererObj.getStringWidth(title)) / 2, y + 3, 0xFFFFFFFF);
@@ -496,6 +526,11 @@ public class GuiEditableCreative extends GuiContainerCreative {
         drawRect(x + 4, y + 58, x + 44, y + 74, folderColor);
         String dir = I18n.format("ateliercraft.rip.folder_button");
         this.fontRendererObj.drawString(dir, x + (48 - this.fontRendererObj.getStringWidth(dir)) / 2, y + 62, 0xFFFFFFFF);
+        int packColor = ripSelectedStack == null ? 0xFF303030 : isRipPackButton(mouseX, mouseY) ? 0xFF665A3A : 0xFF3A3A3A;
+        drawRect(x + 4, y + 77, x + 44, y + 93, packColor);
+        String pack = I18n.format("ateliercraft.rip.pack_button");
+        this.fontRendererObj.drawString(pack, x + (48 - this.fontRendererObj.getStringWidth(pack)) / 2, y + 81,
+                ripSelectedStack == null ? 0xFF888888 : 0xFFFFFFFF);
     }
 
     private void drawRipIconSafe(ItemStack stack, int x, int y) {

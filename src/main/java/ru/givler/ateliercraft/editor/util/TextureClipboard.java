@@ -40,13 +40,26 @@ public final class TextureClipboard {
     }
 
     public static String copyTexture(ResourceLocation location) throws Exception {
-        if (location == null) throw new IOException("Entity renderer has no texture");
-        InputStream input = Minecraft.getMinecraft().getResourceManager().getResource(location).getInputStream();
-        BufferedImage image;
-        try { image = ImageIO.read(input); } finally { input.close(); }
-        if (image == null) throw new IOException("Could not decode " + location);
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new ImageSelection(image), null);
+        TextureImage texture = readTexture(location);
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new ImageSelection(texture.image), null);
         return location.toString();
+    }
+
+    public static TextureImage readTexture(ResourceLocation location) throws IOException {
+        if (location == null) throw new IOException("No texture location");
+        try (InputStream input = Minecraft.getMinecraft().getResourceManager().getResource(location).getInputStream()) {
+            BufferedImage image = ImageIO.read(input);
+            if (image == null) throw new IOException("Could not decode " + location);
+            return new TextureImage(location, image);
+        }
+    }
+
+    public static ResourceLocation iconTextureLocation(String iconName, boolean block) {
+        ResourceLocation icon = new ResourceLocation(iconName);
+        String path = icon.getResourcePath();
+        if (!path.startsWith("textures/")) path = (block ? "textures/blocks/" : "textures/items/") + path;
+        if (!path.endsWith(".png")) path += ".png";
+        return new ResourceLocation(icon.getResourceDomain(), path);
     }
 
     /** Resolves and decodes the original resource-pack PNG without touching the clipboard. */

@@ -283,11 +283,15 @@ public final class RipEngine {
     }
 
     public static String copyEntityTexture(Entity entity) throws Exception {
+        return TextureClipboard.copyTexture(entityTexture(entity));
+    }
+
+    public static ResourceLocation entityTexture(Entity entity) throws Exception {
         Render renderer = RenderManager.instance.getEntityRenderObject(entity);
         if (renderer == null) throw new IllegalArgumentException("Entity has no renderer");
         java.lang.reflect.Method method = ru.givler.ateliercraft.editor.rip.util.Reflect.method(
                 renderer.getClass(), new Class[] { Entity.class }, "getEntityTexture", "func_110775_a");
-        return TextureClipboard.copyTexture((ResourceLocation) method.invoke(renderer, entity));
+        return (ResourceLocation) method.invoke(renderer, entity);
     }
 
     public static RipResult ripEntity(Entity entity) throws Exception {

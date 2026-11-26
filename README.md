@@ -13,6 +13,7 @@ Authors: **Givler** and **zxterProxy**.
 - Per-tab order reset without restoring hidden items.
 - Scroll-position preservation while editing a tab.
 - A context menu for texture copying, model extraction, and opening the RIP output folder.
+- A texture source action that identifies the active resource pack and the exact path inside it.
 
 ## Grayscale mode
 
@@ -29,10 +30,18 @@ Press `Alt + G` to toggle true grayscale rendering. The final post-processing pa
 | `R` | Toggle the world RIP tool |
 | `Y` while looking at an entity or dropped item/block | Open its texture/model menu |
 | `Alt + Y` while looking at a placed block | Open the block texture/model menu |
+| `P` while looking at a block face | Open its texture in Blockbench LivePaint |
+| `O` | Restore the original texture and end the LivePaint session |
 | Right-click a block with the RIP tool active | Export the block model |
 | RIP/TEX overlay button, then middle-click a slot | Export a model or copy its texture |
 
-Key bindings can be changed in Minecraft's Controls menu. Grayscale always requires `Alt` together with its configured key.
+All bindings are in Minecraft's Controls → AtelierCraft, including the shared modifier for grayscale and block RIP. Its default is Alt. The Favorites keys use the physical comma and period keys on a US keyboard (`<` and `>`).
+
+## LivePaint in Blockbench
+
+In Blockbench Desktop 5.x, open File → Plugins → Load Plugin from File and select [ateliercraft_livepaint.js](blockbench_plugin/ateliercraft_livepaint.js). Run Blockbench and Minecraft under the same OS account. Look at a block face in-game and press `P`, then paint in the project that opens in Blockbench. Edits appear in-game as you paint. Tools → LivePaint also provides manual sending, PNG export, restore, connection controls, and diagnostics.
+
+LivePaint previews one static square block-atlas texture at a time, up to 512×512 at its original resolution. Changes affect every use of the same sprite on the client and are temporary. To keep an edit, save the PNG and put it at the appropriate path in a resource pack. Reloading resources ends the session. The bridge uses local files in `~/.minecraft-livepaint`.
 
 ## RIP output
 
@@ -70,7 +79,7 @@ Java 8 is required for development because the legacy ForgeGradle toolchain depe
 .\gradlew.bat build
 ```
 
-The compiled JAR is created in `build/libs`.
+The compiled JAR and Blockbench plugin are created in `build/libs`.
 
 ## License
 

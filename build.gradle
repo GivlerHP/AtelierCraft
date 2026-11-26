@@ -15,7 +15,7 @@ apply plugin: 'idea'
 project.sourceCompatibility = '1.8'
 project.targetCompatibility = '1.8'
 
-version = "2.0.0"
+version = "2.1.0"
 group = "ru.givler.ateliercraft"
 archivesBaseName = "AtelierCraft-1.7.10"
 
@@ -67,6 +67,21 @@ idea {
 }
 
 tasks.build.dependsOn('deobfJar')
+
+task copyBlockbenchPlugin {
+    def pluginSource = file('blockbench_plugin/ateliercraft_livepaint.js')
+    def pluginOutput = layout.buildDirectory.file('libs/ateliercraft_livepaint.js')
+    inputs.file(pluginSource)
+    outputs.file(pluginOutput)
+    doLast {
+        copy {
+            from pluginSource
+            into pluginOutput.get().asFile.parentFile
+        }
+    }
+}
+
+tasks.build.dependsOn(copyBlockbenchPlugin)
 
 processResources {
     duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.EXCLUDE

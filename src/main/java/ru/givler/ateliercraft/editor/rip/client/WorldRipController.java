@@ -2,30 +2,19 @@ package ru.givler.ateliercraft.editor.rip.client;
 
 import ru.givler.ateliercraft.editor.rip.RipEngine;
 import ru.givler.ateliercraft.editor.rip.RipResult;
-import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.common.gameevent.InputEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
-import org.lwjgl.input.Keyboard;
 
 /** Client-only virtual RIP wand. It never requires a server-side item/mod. */
 public final class WorldRipController {
-    private final KeyBinding key = new KeyBinding("ateliercraft.key.rip_wand", Keyboard.KEY_R, "AtelierCraft");
     private boolean active;
 
-    public WorldRipController() {
-        ClientRegistry.registerKeyBinding(key);
-    }
-
-    @SubscribeEvent
-    public void onKey(InputEvent.KeyInputEvent event) {
-        if (!key.isPressed()) return;
+    public void toggle() {
         active = !active;
         RipFeedback.show(I18n.format(active ? "ateliercraft.rip.wand.on" : "ateliercraft.rip.wand.off"));
     }
