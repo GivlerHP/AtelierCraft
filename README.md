@@ -33,7 +33,9 @@ Press `Alt + G` to toggle true grayscale rendering. The final post-processing pa
 | `Y` while looking at an entity or dropped item/block | Open its texture/model menu |
 | `Alt + Y` while looking at a placed block | Open the block texture/model menu |
 | `P` while looking at a block face | Open its texture in Blockbench LivePaint |
-| `O` | Restore the original texture and end the LivePaint session |
+| `Alt + P` over the same targets | Open a standalone reference copy in Blockbench |
+| `P` over an inventory slot or while looking at a dropped item | Open the item's primary texture in Blockbench LivePaint |
+| `O` | End all LivePaint sessions and restore the textures from active resources |
 | Right-click a block with the RIP tool active | Export the block model |
 | RIP/TEX overlay button, then middle-click a slot | Export a model or copy its texture |
 
@@ -41,11 +43,11 @@ All bindings are in Minecraft's Controls → AtelierCraft, including the shared 
 
 ## LivePaint in Blockbench
 
-In Blockbench Desktop 5.x, open File → Plugins → Load Plugin from File and select [ateliercraft_livepaint.js](blockbench_plugin/ateliercraft_livepaint.js). Run Blockbench and Minecraft under the same OS account. Look at a block face in-game and press `P`, then paint in the project that opens in Blockbench. Edits appear in-game as you paint. Tools → LivePaint also provides manual sending, PNG export, restore, connection controls, and diagnostics.
+In Blockbench Desktop 5.x, open File → Plugins → Load Plugin from File and select [ateliercraft_livepaint.js](blockbench_plugin/ateliercraft_livepaint.js). Run Blockbench and Minecraft under the same OS account. Point at a block face, a dropped item, or an occupied inventory slot and press `P`, then paint in the project that opens in Blockbench. Edits appear in-game as you paint. The **LivePaint** menu in the top bar provides manual sending, PNG export, restore, connection controls, and diagnostics.
 
-LivePaint previews one static square block-atlas texture at a time, up to 512×512 at its original resolution. The preview affects every use of the same sprite on the client. Reloading resources ends the session. The bridge uses local files in `~/.minecraft-livepaint`.
+LivePaint supports up to 16 simultaneous sessions for static square block and item sprites, up to 512×512. Each texture gets its own project tab. The preview affects every use of that sprite on the client. Reloading resources ends all sessions. The bridge uses local files in `~/.minecraft-livepaint`.
 
-LivePaint uses the highest-priority enabled resource pack in Minecraft. Put an unpacked folder pack at the top of the list to enable saving. In Blockbench, **Tools → LivePaint: Save to Resource Pack** writes the current PNG. If the texture is missing there, LivePaint starts from the base texture when its size matches the atlas and creates the required folders at the first save. **Toggle Auto-Save to Resource Pack** writes subsequent edits after a 500 ms pause and resets when picking another texture. Save manually before ending the session if an edit is still pending. LivePaint pauses auto-save if the target changes on disk. The menus and messages follow Blockbench's English or Russian interface language.
+LivePaint uses the highest-priority enabled resource pack in Minecraft. Put an unpacked folder pack at the top of the list to enable saving. In Blockbench, **LivePaint → Save to Resource Pack** writes the selected project's PNG. If the texture is missing there, LivePaint starts from the base texture when its size matches the atlas and creates the required folders at the first save. **Toggle Auto-Save to Resource Pack** writes subsequent edits after a 500 ms pause for each project independently. Save manually before ending the session if an edit is still pending. LivePaint pauses auto-save if the target changes on disk. The menus and messages follow Blockbench's English or Russian interface language.
 
 The atlas preview updates independently of disk writes. After ending the preview or reloading resources, Minecraft uses its active pack order.
 

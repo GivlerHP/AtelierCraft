@@ -3,6 +3,8 @@ package ru.givler.ateliercraft.handler;
 import cpw.mods.fml.common.ObfuscationReflectionHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.inventory.GuiContainerCreative;
+import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 
 import net.minecraft.client.gui.GuiControls;
@@ -66,30 +68,30 @@ public class ClientEventHandler {
         if (mc.currentScreen == null && mc.theWorld != null && mc.thePlayer != null) {
             if (blockChordDown && !blockChordWasDown) {
                 EntityRipController.openMenu(mc, true);
+            } else if (altDown && paintPickDown && !paintPickWasDown) {
+                livePaint.pick(mc, true);
             } else if (!altDown) {
                 if (ripMenuDown && !ripMenuWasDown) {
                     EntityRipController.openMenu(mc, false);
                 } else {
                     if (ripWandDown && !ripWandWasDown) worldRip.toggle();
                     if (paintRestoreDown && !paintRestoreWasDown) livePaint.restore();
-                    else if (paintPickDown && !paintPickWasDown) livePaint.pick(mc);
+                    else if (paintPickDown && !paintPickWasDown) livePaint.pick(mc, false);
                 }
             }
         }
+        boolean pickSlot = paintPickDown && !paintPickWasDown && mc.currentScreen instanceof GuiContainer;
         ripMenuWasDown = ripMenuDown;
         blockChordWasDown = blockChordDown;
         ripWandWasDown = ripWandDown;
         paintPickWasDown = paintPickDown;
         paintRestoreWasDown = paintRestoreDown;
 
-        if (!(mc.currentScreen instanceof GuiContainerCreative)) {
-            return;
-        }
-        if (altDown || (!addPressed && !removePressed)) return;
+        boolean favorites = mc.currentScreen instanceof GuiContainerCreative && !altDown && (addPressed || removePressed);
+        if (!pickSlot && !favorites) return;
 
-        GuiContainerCreative gui = (GuiContainerCreative) mc.currentScreen;
-
-        net.minecraft.inventory.Slot slot = null;
+        GuiContainer gui = (GuiContainer) mc.currentScreen;
+        Slot slot = null;
         try {
             slot = ObfuscationReflectionHelper.getPrivateValue(
                     net.minecraft.client.gui.inventory.GuiContainer.class,
@@ -100,6 +102,8 @@ public class ClientEventHandler {
         } catch (Exception e) {
             e.printStackTrace();
         }
+        if (pickSlot && slot != null && slot.getHasStack()) livePaint.pickItem(mc, slot.getStack(), altDown);
+        if (!favorites) return;
 
         if (addPressed) {
             if (slot != null && slot.getHasStack()) {

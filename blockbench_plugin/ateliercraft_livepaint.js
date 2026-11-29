@@ -1,8 +1,11 @@
 (function () {
     'use strict';
 
-    let fs, path, directory, timer, session, seen, lastError;
+    let fs, path, directory, timer, menu, seen, lastError;
     const actions = [];
+    const sessions = new Map();
+    const closing = new Set();
+    const sessionId = /^[0-9a-f-]{36}$/i;
     const AUTO_SAVE_DELAY = 500;
     const messages = {
         description: ['Paint block textures in Blockbench and preview them in Minecraft 1.7.10.', 'Рисуйте текстуры блоков в Blockbench и смотрите результат в Minecraft 1.7.10.'],
@@ -10,8 +13,10 @@
         invalid: ['Invalid texture selection from Minecraft', 'Minecraft передал некорректную текстуру'],
         project: ['Could not create the LivePaint project', 'Не удалось создать проект LivePaint'],
         select: ['Select the active LivePaint project', 'Выберите активный проект LivePaint'],
-        noSession: ['Pick a block face in Minecraft with the LivePaint key first.', 'Сначала выберите грань блока в Minecraft клавишей LivePaint.'],
+        noSession: ['Select a LivePaint tab or pick a texture in Minecraft first.', 'Выберите вкладку LivePaint или сначала откройте текстуру из Minecraft.'],
         ended: ['The Minecraft session ended. Pick the face again to reconnect.', 'Сеанс Minecraft завершён. Снова выберите грань, чтобы подключиться.'],
+        reference: ['Reference', 'Референс'],
+        referenceOnly: ['This tab is a reference copy. Use the LivePaint key without the modifier to edit the game texture.', 'Это вкладка с копией для просмотра. Чтобы редактировать текстуру в игре, нажмите клавишу LivePaint без модификатора.'],
         loading: ['Wait for the LivePaint texture to load', 'Дождитесь загрузки текстуры LivePaint'],
         dimensions: ['Keep the original texture dimensions', 'Сохраните исходный размер текстуры'],
         symlink: ['Symbolic links are unsupported: ', 'Символические ссылки не поддерживаются: '],
@@ -26,7 +31,7 @@
         autoOn: ['LivePaint auto-save enabled', 'Автосохранение LivePaint включено'],
         autoOff: ['LivePaint auto-save disabled', 'Автосохранение LivePaint выключено'],
         autoPaused: ['LivePaint auto-save paused. Check LivePaint: Status.', 'Автосохранение приостановлено. Проверьте статус LivePaint.'],
-        connected: ['LivePaint connected. Pick a face in Minecraft.', 'LivePaint подключён. Выберите грань блока в Minecraft.'],
+        connected: ['LivePaint connected. Pick a block face or item in Minecraft.', 'LivePaint подключён. Выберите грань или предмет в Minecraft.'],
         connect: ['Connect', 'Подключить'], disconnect: ['Disconnect', 'Отключить'],
         restore: ['Restore in Minecraft', 'Восстановить в Minecraft'],
         send: ['Send Now', 'Отправить сейчас'], sent: ['LivePaint update sent', 'Правки LivePaint отправлены'],
@@ -47,8 +52,8 @@
         return messages[key][/^ru(?:$|[-_])/i.test(code) ? 1 : 0];
     }
 
-    function readPick() {
-        const file = path.join(directory, 'pick.json');
+    function readPacket(name) {
+        const file = path.join(directory, name);
         if (!fs.existsSync(file) || fs.statSync(file).size > 2000000) return null;
         return JSON.parse(fs.readFileSync(file, 'utf8'));
     }
@@ -62,7 +67,7 @@
         }
         newProject(Formats.java_block);
         if (!Project || Format.id !== 'java_block') throw new Error(t('project'));
-        Project.name = 'AtelierCraft LivePaint - ' + pick.name;
+        Project.name = (pick.reference ? t('reference') : 'AtelierCraft LivePaint') + ' - ' + pick.name;
         Project.texture_width = size;
         Project.texture_height = size;
         Project.box_uv = false;
@@ -70,29 +75,41 @@
         texture.fromDataURL('data:image/png;base64,' + pick.png).add(false);
         texture.uv_width = size;
         texture.uv_height = size;
-        const preview = new Cube({name: t('preview'), from: [0, 0, 0], to: [16, 16, 16], box_uv: false}).init();
-        for (const face of Object.values(preview.faces)) {
+        const preview = new Cube({name: t('preview'), from: [0, 0, 0], to: [16, 16, pick.item ? 0.01 : 16], box_uv: false}).init();
+        for (const [side, face] of Object.entries(preview.faces)) {
+            if (pick.item && side !== 'north' && side !== 'south') {
+                face.texture = null;
+                continue;
+            }
             face.texture = texture.uuid;
             face.uv = [0, 0, size, size];
         }
         Canvas.updateAll();
         texture.select();
-        if (Modes.paint) Modes.paint.select();
-        session = {
+        const paintMode = Modes.paint || (Modes.options && Modes.options.paint);
+        if (paintMode) paintMode.select();
+        const session = {
             id: pick.session, project: Project, texture, size, revision: Date.now(), lastImage: null,
-            destination: null, targetError: null, live: true, autoSave: false, pendingImage: null, saveAfter: 0
+            destination: null, targetError: null, reference: !!pick.reference, live: !pick.reference,
+            autoSave: false, pendingImage: null, saveAfter: 0
         };
-        try {
-            session.destination = packDestination(pick);
-        } catch (error) {
-            session.targetError = error.message;
+        if (!session.reference) {
+            try {
+                session.destination = packDestination(pick);
+            } catch (error) {
+                session.targetError = error.message;
+            }
         }
+        sessions.set(session.id, session);
         Blockbench.showQuickMessage('LivePaint: ' + pick.name, 2500);
     }
 
-    function canvasImage() {
+    function currentSession() {
+        return Array.from(sessions.values()).find(session => session.project === Project);
+    }
+
+    function canvasImage(session) {
         if (!session) throw new Error(t('noSession'));
-        if (Project !== session.project) throw new Error(t('select'));
         const canvas = session.texture.canvas;
         if (!canvas || !session.texture.img || !session.texture.img.complete) {
             throw new Error(t('loading'));
@@ -103,13 +120,13 @@
         return canvas.toDataURL('image/png');
     }
 
-    function requireLiveSession() {
+    function requireLiveSession(session) {
         if (!session) throw new Error(t('noSession'));
+        if (session.reference) throw new Error(t('referenceOnly'));
         if (!session.live) throw new Error(t('ended'));
-        if (Project !== session.project) throw new Error(t('select'));
     }
 
-    function endSession() {
+    function endSession(session) {
         if (!session) return;
         session.live = false;
         session.autoSave = false;
@@ -133,15 +150,15 @@
         }
     }
 
-    function send(restore, image) {
-        requireLiveSession();
+    function send(session, restore, image) {
+        requireLiveSession(session);
         const update = {
             session: session.id,
             revision: session.revision + 1,
             restore,
             png: restore ? '' : image.split(',')[1]
         };
-        writeAtomic(path.join(directory, 'update.json'), JSON.stringify(update), 'utf8');
+        writeAtomic(path.join(directory, 'update-' + session.id + '.json'), JSON.stringify(update), 'utf8');
         session.revision = update.revision;
     }
 
@@ -201,8 +218,8 @@
         return destination;
     }
 
-    function saveToPack(image) {
-        requireLiveSession();
+    function saveToPack(session, image) {
+        requireLiveSession(session);
         const destination = session.destination;
         if (!destination) throw new Error(session.targetError || t('noPack'));
         const file = textureTarget(destination, false);
@@ -225,10 +242,10 @@
         session.pendingImage = null;
     }
 
-    function toggleAutoSave() {
-        requireLiveSession();
+    function toggleAutoSave(session) {
+        requireLiveSession(session);
         if (!session.destination) throw new Error(session.targetError || t('noPack'));
-        session.autoSaveImage = session.autoSave ? null : canvasImage();
+        session.autoSaveImage = session.autoSave ? null : canvasImage(session);
         session.autoSave = !session.autoSave;
         session.pendingImage = null;
         Blockbench.showQuickMessage(t(session.autoSave ? 'autoOn' : 'autoOff'), 2500);
@@ -236,47 +253,89 @@
 
     function poll() {
         try {
-            const pick = readPick();
-            if (pick && pick.closed) {
-                if (session && session.id === pick.session) endSession();
-            } else if (pick && pick.session !== seen) {
-                seen = pick.session;
-                openProject(pick);
+            const index = readPacket('pick.json');
+            if (index && index.event !== seen && Array.isArray(index.sessions)) reconcile(index);
+        } catch (error) {
+            report(error);
+        }
+        for (const session of sessions.values()) {
+            try {
+                if (session.live) updateSession(session);
+            } catch (error) {
+                report(error);
             }
-            if (!session || !session.live || Project !== session.project || !session.texture.img
-                    || !session.texture.img.complete || !session.texture.canvas) return;
-            const image = canvasImage();
-            if (session.lastImage !== null && session.lastImage !== image) {
-                send(false, image);
-            }
-            session.lastImage = image;
-            if (session.autoSave && session.autoSaveImage !== image) {
-                session.autoSaveImage = image;
-                session.pendingImage = image;
-                session.saveAfter = Date.now() + AUTO_SAVE_DELAY;
-            }
-            if (session.autoSave && session.pendingImage && Date.now() >= session.saveAfter) {
-                try {
-                    saveToPack(session.pendingImage);
-                } catch (error) {
-                    session.autoSave = false;
-                    session.pendingImage = null;
-                    Blockbench.showQuickMessage(t('autoPaused'), 4000);
-                    throw error;
-                }
+        }
+    }
+
+    function reconcile(index) {
+        const active = new Set(index.sessions.filter(id => typeof id === 'string' && sessionId.test(id)));
+        for (const session of sessions.values()) {
+            if (!active.has(session.id)) endSession(session);
+            else if (!closing.has(session.id)) session.live = true;
+        }
+        for (const id of closing) if (!active.has(id)) closing.delete(id);
+        for (const id of active) {
+            if (sessions.has(id) || closing.has(id)) continue;
+            const pick = readPacket('pick-' + id + '.json');
+            if (pick && pick.session === id) openProject(pick);
+        }
+        const focused = sessions.get(index.focus);
+        if (focused && focused.project !== Project && typeof focused.project.select === 'function') {
+            focused.project.select();
+        }
+        if (index.reference && !sessions.has(index.reference.session)) openProject(index.reference);
+        seen = index.event;
+    }
+
+    function report(error) {
+        const message = String(error);
+        if (lastError !== message) console.error('[AtelierCraft LivePaint]', message);
+        lastError = message;
+    }
+
+    function closeProject({project}) {
+        const session = Array.from(sessions.values()).find(entry => entry.project === project);
+        if (!session) return;
+        try {
+            if (session.live) {
+                send(session, true);
+                closing.add(session.id);
             }
         } catch (error) {
-            const message = String(error);
-            if (lastError !== message) console.error('[AtelierCraft LivePaint]', message);
-            lastError = message;
+            report(error);
+        }
+        sessions.delete(session.id);
+    }
+
+    function updateSession(session) {
+        if (!session.texture.img || !session.texture.img.complete || !session.texture.canvas) return;
+        const image = canvasImage(session);
+        if (session.lastImage !== null && session.lastImage !== image) {
+            send(session, false, image);
+        }
+        session.lastImage = image;
+        if (session.autoSave && session.autoSaveImage !== image) {
+            session.autoSaveImage = image;
+            session.pendingImage = image;
+            session.saveAfter = Date.now() + AUTO_SAVE_DELAY;
+        }
+        if (session.autoSave && session.pendingImage && Date.now() >= session.saveAfter) {
+            try {
+                saveToPack(session, session.pendingImage);
+            } catch (error) {
+                session.autoSave = false;
+                session.pendingImage = null;
+                Blockbench.showQuickMessage(t('autoPaused'), 4000);
+                throw error;
+            }
         }
     }
 
     function connect() {
         if (timer) return;
         fs.mkdirSync(directory, {recursive: true});
-        const pick = readPick();
-        seen = pick && pick.session;
+        const index = readPacket('pick.json');
+        seen = index && index.event;
         lastError = null;
         timer = setInterval(poll, 100);
         Blockbench.showQuickMessage(t('connected'), 3000);
@@ -285,15 +344,15 @@
     function disconnect() {
         clearInterval(timer);
         timer = null;
-        endSession();
+        for (const session of sessions.values()) endSession(session);
     }
 
     function action(id, name, click) {
         const entry = new Action('ateliercraft_livepaint_' + id, {
-            name: 'LivePaint: ' + t(name),
+            name: t(name),
             click() {
                 try {
-                    click();
+                    click(currentSession());
                 } catch (error) {
                     lastError = String(error);
                     Blockbench.showMessageBox({title: 'AtelierCraft LivePaint', message: lastError});
@@ -301,7 +360,6 @@
             }
         });
         actions.push(entry);
-        MenuBar.addAction(entry, 'tools');
     }
 
     Plugin.register('ateliercraft_livepaint', {
@@ -309,42 +367,43 @@
         author: 'Givler, zxterProxy',
         description: t('description'),
         icon: 'brush',
-        version: '1.2.3',
+        version: '1.4.0',
         min_version: '5.0.0',
         variant: 'desktop',
         onload() {
             fs = require('fs');
             path = require('path');
             directory = path.join(require('os').homedir(), '.minecraft-livepaint');
-            const activeProject = () => !!session && Project === session.project;
             action('connect', 'connect', connect);
             action('disconnect', 'disconnect', disconnect);
-            action('restore', 'restore', () => {
-                send(true);
-                endSession();
+            action('restore', 'restore', session => {
+                send(session, true);
+                closing.add(session.id);
+                endSession(session);
             });
-            action('send', 'send', () => {
-                const image = canvasImage();
-                send(false, image);
+            action('send', 'send', session => {
+                const image = canvasImage(session);
+                send(session, false, image);
                 session.lastImage = image;
                 Blockbench.showQuickMessage(t('sent'), 2500);
             });
-            action('save_to_pack', 'savePack', () => {
-                saveToPack(canvasImage());
+            action('save_to_pack', 'savePack', session => {
+                saveToPack(session, canvasImage(session));
                 Blockbench.showQuickMessage(t('saved') + session.destination.file, 3000);
             });
             action('autosave', 'auto', toggleAutoSave);
-            action('save', 'save', () => {
+            action('save', 'save', session => {
+                const image = canvasImage(session);
                 Blockbench.export({type: 'PNG Texture', extensions: ['png'], savetype: 'image',
-                    name: session.texture.name.replace(/\.png$/i, ''), content: canvasImage()});
+                    name: session.texture.name.replace(/\.png$/i, ''), content: image});
             });
-            action('status', 'status', () => {
+            action('status', 'status', session => {
                 const canvas = session && session.texture.canvas;
                 Blockbench.showMessageBox({title: 'AtelierCraft LivePaint', message: [
                     t('folder') + ': ' + directory,
                     t('connection') + ': ' + t(timer ? 'yes' : 'none'),
                     t('session') + ': ' + (session && session.live ? session.id : t('none')),
-                    t('selected') + ': ' + t(activeProject() ? 'yes' : 'none'),
+                    t('selected') + ': ' + t(session ? 'yes' : 'none'),
                     t('canvas') + ': ' + (canvas ? canvas.width + ' × ' + canvas.height : t('none')),
                     t('revision') + ': ' + (session ? session.revision : t('none')),
                     t('target') + ': ' + (session ? (session.destination ? session.destination.file : session.targetError) : t('none')),
@@ -352,11 +411,21 @@
                     t('error') + ': ' + (lastError || t('none'))
                 ].join('\n')});
             });
+            menu = new BarMenu('ateliercraft_livepaint', actions.slice(), {name: 'LivePaint', icon: 'brush'});
+            MenuBar.addMenu(menu, 'help');
+            Blockbench.on('close_project', closeProject);
             actions[0].click();
         },
         onunload() {
             disconnect();
-            session = null;
+            Blockbench.removeListener('close_project', closeProject);
+            sessions.clear();
+            closing.clear();
+            if (menu) {
+                menu.delete();
+                MenuBar.update();
+                menu = null;
+            }
             actions.splice(0).forEach(entry => entry.delete());
         }
     });
