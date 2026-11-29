@@ -2,12 +2,16 @@ package ru.givler.ateliercraft.editor.livepaint;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import cpw.mods.fml.client.FMLClientHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.client.resources.FolderResourcePack;
+import net.minecraft.client.resources.IResourcePack;
+import net.minecraft.client.resources.ResourcePackRepository;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.ResourceLocation;
@@ -22,6 +26,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -30,6 +35,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 public final class LivePaintController {
@@ -69,15 +75,33 @@ public final class LivePaintController {
                 throw new IOException("Source PNG dimensions differ from the atlas sprite");
             }
             String id = UUID.randomUUID().toString();
-            ByteArrayOutputStream png = new ByteArrayOutputStream();
-            ImageIO.write(image, "PNG", png);
+            String texturePath = "assets/" + location.getResourceDomain() + "/" + location.getResourcePath();
             JsonObject pick = new JsonObject();
             pick.addProperty("session", id);
             pick.addProperty("name", target.getIconName());
-            pick.addProperty("texturePath", "assets/" + location.getResourceDomain() + "/" + location.getResourcePath());
-            pick.addProperty("resourcePacks", mc.mcDataDir.toPath().resolve("resourcepacks").toAbsolutePath().normalize().toString());
+            pick.addProperty("texturePath", texturePath);
+            BufferedImage seed = image;
+            ResourcePackRepository repository = mc.getResourcePackRepository();
+            List<?> enabled = repository.getRepositoryEntries();
+            if (!enabled.isEmpty()) {
+                ResourcePackRepository.Entry top = (ResourcePackRepository.Entry) enabled.get(enabled.size() - 1);
+                IResourcePack pack = top.getResourcePack();
+                pick.addProperty("packName", pack.getPackName());
+                if (pack instanceof FolderResourcePack) {
+                    Path root = repository.getDirResourcepacks().getCanonicalFile().toPath();
+                    Path folder = root.resolve(pack.getPackName()).normalize();
+                    if (root.equals(folder.getParent()) && Files.isDirectory(folder)) {
+                        pick.addProperty("packFolder", folder.toString());
+                        if (!pack.resourceExists(location)) {
+                            seed = readBaseTexture(repository, location, image);
+                        }
+                    }
+                }
+            }
             pick.addProperty("width", size);
             pick.addProperty("height", size);
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            ImageIO.write(seed, "PNG", png);
             pick.addProperty("png", Base64.getEncoder().encodeToString(png.toByteArray()));
 
             if (valid()) uploadRestoreImage();
@@ -93,6 +117,22 @@ public final class LivePaintController {
         } catch (Exception error) {
             report(error);
         }
+    }
+
+    private BufferedImage readBaseTexture(ResourcePackRepository repository, ResourceLocation location, BufferedImage active) {
+        IResourcePack source = "minecraft".equals(location.getResourceDomain())
+                ? repository.rprDefaultResourcePack
+                : FMLClientHandler.instance().getResourcePackFor(location.getResourceDomain());
+        if (source == null || !source.resourceExists(location)) return active;
+        try (InputStream input = source.getInputStream(location)) {
+            BufferedImage base = ImageIO.read(input);
+            if (base != null && base.getWidth() == active.getWidth() && base.getHeight() == active.getHeight()) {
+                return base;
+            }
+        } catch (IOException error) {
+            cpw.mods.fml.common.FMLLog.warning("AtelierCraft LivePaint base texture: %s", error.toString());
+        }
+        return active;
     }
 
     public void restore() {

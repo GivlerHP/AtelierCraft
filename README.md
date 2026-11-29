@@ -1,5 +1,7 @@
 # AtelierCraft
 
+[Русская версия](README.ru.md)
+
 AtelierCraft is a client-side Minecraft Forge mod for Minecraft 1.7.10. It combines creative inventory management, persistent favorites, complete-frame grayscale rendering, texture extraction, and Blockbench model RIP tools.
 
 Authors: **Givler** and **zxterProxy**.
@@ -43,9 +45,9 @@ In Blockbench Desktop 5.x, open File → Plugins → Load Plugin from File and s
 
 LivePaint previews one static square block-atlas texture at a time, up to 512×512 at its original resolution. The preview affects every use of the same sprite on the client. Reloading resources ends the session. The bridge uses local files in `~/.minecraft-livepaint`.
 
-To save directly from Blockbench, use **LivePaint: Choose Resource Pack** in Tools and select a folder pack in the current Minecraft instance. **Save to Resource Pack** writes the current PNG. **Toggle Auto-Save to Resource Pack** writes subsequent edits after a 500 ms pause in painting and resets when picking another texture or changing the target. Save manually before ending the session if an edit is still pending. LivePaint pauses auto-save if the target changes on disk.
+LivePaint uses the highest-priority enabled resource pack in Minecraft. Put an unpacked folder pack at the top of the list to enable saving. In Blockbench, **Tools → LivePaint: Save to Resource Pack** writes the current PNG. If the texture is missing there, LivePaint starts from the base texture when its size matches the atlas and creates the required folders at the first save. **Toggle Auto-Save to Resource Pack** writes subsequent edits after a 500 ms pause and resets when picking another texture. Save manually before ending the session if an edit is still pending. LivePaint pauses auto-save if the target changes on disk. The menus and messages follow Blockbench's English or Russian interface language.
 
-The atlas preview updates independently of disk writes. After ending the preview or reloading resources, Minecraft uses its active pack order. Enable the destination pack and give it priority over any other pack that supplies the same PNG if you want the saved version to appear in-game.
+The atlas preview updates independently of disk writes. After ending the preview or reloading resources, Minecraft uses its active pack order.
 
 ## RIP output
 

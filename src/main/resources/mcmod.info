@@ -2,8 +2,8 @@
 {
   "modid": "ateliercraft",
   "name": "AtelierCraft",
-  "description": "Client-side creative inventory manager with favorites, hidden items, drag-and-drop ordering, full-screen grayscale, texture copying, and Blockbench model RIP tools.",
-  "version": "2.0.0",
+  "description": "Client-side tools for creative inventory management, full-screen grayscale, texture copying and source lookup, and model export to Blockbench. LivePaint previews block texture edits in Minecraft and supports manual and automatic saving when the top enabled resource pack is a folder.",
+  "version": "2.2.1",
   "mcversion": "1.7.10",
   "url": "https://github.com/GivlerHP/AtelierCraft",
   "updateUrl": "",
